@@ -510,6 +510,11 @@ class SampleContractsValidationTests(unittest.TestCase):
         cases = json.loads(gt_path.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(cases), 6)
 
+        if not any((sample_dir / case["filename"]).is_file() for case in cases):
+            self.skipTest(
+                "sample_contracts/*.pdf 尚未產生，請先執行 python scripts/generate_test_cases.py"
+            )
+
         for case in cases:
             pdf_path = sample_dir / case["filename"]
             self.assertTrue(pdf_path.is_file(), f"缺少測試 PDF：{pdf_path}")

@@ -96,6 +96,6 @@ Copy-Item .env.example .env
 - `output_excel/contracts_summary.xlsx`：單一固定彙整主檔
 - `completed_pdf/`：核對寫入完成後自動歸檔的原始 PDF
 - `uploads/`：尚未存檔的暫存上傳 PDF
-- `sample_contracts/`：內附 6 份繁中測試合約 PDF 與 `expected_cases.json`（可透過 `scripts/generate_test_cases.py` 重新產生）
+- `sample_contracts/`：內含測試合約標準答案 `expected_cases.json`；6 份繁中測試合約 PDF 未納入 Git，請先執行 `python scripts/generate_test_cases.py` 產生
 - `scripts/generate_test_cases.py`：可重現產生純文字、全掃描、混合頁、低對比 NDA、5 頁壓測與重複編號測試合約
 - `tests/`：自動化單元測試與端到端驗證
