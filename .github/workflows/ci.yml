@@ -14,15 +14,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
 jobs:
   test:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -35,7 +39,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Cache Traditional Chinese test font
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/pdf2excelsummary-fonts
           key: tc-font-notosans-v1

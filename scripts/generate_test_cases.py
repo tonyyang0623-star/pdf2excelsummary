@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 from pathlib import Path
 from typing import Sequence
 
@@ -801,6 +802,13 @@ def _generate_case_6(out_dir: Path) -> dict:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     cases = [
         _generate_case_1(OUTPUT_DIR),
