@@ -31,6 +31,17 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_portable.ps1
 
 > 若目標機器有 AMD / Intel / NVIDIA 顯卡並希望打包 GPU 版，可加參數 `-Runtime directml` 或 `-Runtime cuda`（檔案體積會較大）。
 
+### 透過 GitHub Actions 自動打包與發佈 Release
+
+推送 `v*` 版本標籤後，GitHub Actions 會自動執行測試、在乾淨的 `windows-latest` 環境打包免安裝版並做啟動 smoke test，最後將 ZIP 與 `SHA256SUMS.txt` 上架至 GitHub Releases：
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+如需在不打 tag 的情況下測試打包，也可至 GitHub repo 的 **Actions → Release - Windows Portable** 手動觸發（`workflow_dispatch`），完成後可從 Artifact 下載。
+
 ## 啟用本地 GPU OCR（NVIDIA CUDA / DirectML）
 
 頂部工具列提供兩個本地 OCR 選項：

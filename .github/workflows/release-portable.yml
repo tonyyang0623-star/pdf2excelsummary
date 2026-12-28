@@ -1,0 +1,199 @@
+name: Release - Windows Portable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      runtime:
+        description: OCR runtime variant
+        type: choice
+        default: cpu
+        options:
+          - cpu
+          - directml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Cache Traditional Chinese test font
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pdf2excelsummary-fonts
+          key: tc-font-notosans-v1
+
+      - name: Ensure Traditional Chinese test font
+        shell: pwsh
+        run: |
+          $systemFont = "C:\Windows\Fonts\msjh.ttc"
+          if (Test-Path $systemFont) {
+            "PDF2EXCEL_TEST_FONT=$systemFont" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "Using system font: $systemFont"
+            exit 0
+          }
+          $fontDir = Join-Path $env:USERPROFILE ".cache\pdf2excelsummary-fonts"
+          $fontPath = Join-Path $fontDir "NotoSansTC-Regular.otf"
+          if (-not (Test-Path $fontPath)) {
+            New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
+            $url = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf"
+            Write-Host "Downloading test font from $url"
+            Invoke-WebRequest -Uri $url -OutFile $fontPath
+          }
+          "PDF2EXCEL_TEST_FONT=$fontPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using cached font: $fontPath"
+
+      - name: Generate sample contract PDFs
+        shell: pwsh
+        run: python scripts/generate_test_cases.py
+
+      - name: Run unit and integration tests
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
+
+  build-and-release:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Build Windows portable package
+        shell: pwsh
+        run: |
+          $runtime = if ("${{ inputs.runtime }}") { "${{ inputs.runtime }}" } else { "cpu" }
+          Write-Host "Building portable package for runtime: $runtime"
+          powershell -ExecutionPolicy Bypass -File .\scripts\build_portable.ps1 -Runtime $runtime -Clean
+
+      - name: Prepare release assets and run smoke test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $runtime = if ("${{ inputs.runtime }}") { "${{ inputs.runtime }}" } else { "cpu" }
+          $srcZipName = if ($runtime -eq "cpu") {
+            "pdf2excelsummary-win64-portable.zip"
+          } else {
+            "pdf2excelsummary-win64-portable-$runtime.zip"
+          }
+          $srcZip = Join-Path "dist" $srcZipName
+          if (-not (Test-Path $srcZip)) {
+            throw "Built ZIP not found: $srcZip"
+          }
+
+          $versionLabel = if ("${{ github.ref_type }}" -eq "tag") {
+            "${{ github.ref_name }}"
+          } else {
+            "dev-${{ github.run_number }}"
+          }
+          $dstZipName = if ($runtime -eq "cpu") {
+            "pdf2excelsummary-$versionLabel-win64-portable.zip"
+          } else {
+            "pdf2excelsummary-$versionLabel-win64-portable-$runtime.zip"
+          }
+
+          $assetsDir = Join-Path "dist" "release_assets"
+          if (Test-Path $assetsDir) { Remove-Item -Recurse -Force $assetsDir }
+          New-Item -ItemType Directory -Force -Path $assetsDir | Out-Null
+
+          $dstZip = Join-Path $assetsDir $dstZipName
+          Copy-Item -Path $srcZip -Destination $dstZip -Force
+
+          $hash = (Get-FileHash -Path $dstZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksumLine = "$hash  $dstZipName"
+          [System.IO.File]::WriteAllText((Join-Path $assetsDir "SHA256SUMS.txt"), "$checksumLine`n", [System.Text.Encoding]::ASCII)
+          Write-Host "Prepared asset: $dstZip ($checksumLine)"
+
+          # Smoke test extracted portable ZIP
+          $smokeDir = Join-Path $env:RUNNER_TEMP "smoke_test"
+          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
+          New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+
+          $proc = $null
+          try {
+            Expand-Archive -Path $dstZip -DestinationPath $smokeDir -Force
+            $exePath = Join-Path $smokeDir "pdf2excelsummary\pdf2excelsummary.exe"
+            if (-not (Test-Path $exePath)) {
+              throw "Extracted executable not found: $exePath"
+            }
+
+            $proc = Start-Process -FilePath $exePath `
+              -ArgumentList @("--no-browser", "--port", "18765") `
+              -WorkingDirectory (Split-Path $exePath -Parent) `
+              -PassThru
+
+            $deadline = (Get-Date).AddSeconds(30)
+            $ready = $false
+            while ((Get-Date) -lt $deadline) {
+              if ($proc.HasExited) {
+                throw "Portable executable exited prematurely with code $($proc.ExitCode)"
+              }
+              try {
+                $r1 = Invoke-WebRequest -Uri "http://127.0.0.1:18765/api/config" -UseBasicParsing -TimeoutSec 2
+                $r2 = Invoke-WebRequest -Uri "http://127.0.0.1:18765/" -UseBasicParsing -TimeoutSec 2
+                if ($r1.StatusCode -eq 200 -and $r2.StatusCode -eq 200) {
+                  $ready = $true
+                  break
+                }
+              } catch {
+                Start-Sleep -Milliseconds 500
+              }
+            }
+            if (-not $ready) {
+              throw "Smoke test timed out waiting for HTTP 200 on /api/config and /"
+            }
+            Write-Host "Smoke test passed: HTTP 200 on /api/config and /"
+          } finally {
+            if ($null -ne $proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              Wait-Process -Id $proc.Id -Timeout 5 -ErrorAction SilentlyContinue
+            }
+            if (Test-Path $smokeDir) {
+              Remove-Item -Recurse -Force $smokeDir -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Upload workflow artifact (non-tag run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf2excelsummary-portable-${{ inputs.runtime || 'cpu' }}
+          path: dist/release_assets/*
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/release_assets/*
+          generate_release_notes: true

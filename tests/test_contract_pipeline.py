@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,20 +32,40 @@ from pdf2excelsummary.server import create_app
 FONT_PATH = Path(r"C:\Windows\Fonts\msjh.ttc")
 
 
+def _resolve_test_font() -> Path:
+    candidates: list[Path] = []
+    env_font = os.environ.get("PDF2EXCEL_TEST_FONT", "").strip()
+    if env_font:
+        candidates.append(Path(env_font))
+    candidates.extend(
+        [
+            FONT_PATH,
+            Path(r"C:\Windows\Fonts\mingliu.ttc"),
+            Path(r"C:\Windows\Fonts\msyh.ttc"),
+        ]
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "Required Traditional Chinese font not found. "
+        "Install a CJK font or set PDF2EXCEL_TEST_FONT."
+    )
+
+
 def _build_contract_pdf(pdf_path: Path) -> None:
     """Create a 2-page hybrid Traditional Chinese contract PDF.
 
     Page 1: Native vector text (contract number, title, Party A/B & tax IDs).
     Page 2: Scanned image (ROC signing date, period date range, auto-renewal clause).
     """
-    if not FONT_PATH.is_file():
-        raise FileNotFoundError(f"Required Windows font not found: {FONT_PATH}")
+    font_path = _resolve_test_font()
 
     doc = pymupdf.open()
 
     # Page 1 - Native vector text
     p1 = doc.new_page(width=595, height=842)
-    p1.insert_font(fontname="msjh", fontfile=str(FONT_PATH))
+    p1.insert_font(fontname="msjh", fontfile=str(font_path))
     p1.insert_text((150, 72), "資訊系統維護服務合約書", fontname="msjh", fontsize=20)
     p1.insert_text((60, 120), "合約編號：CTR-2026-088", fontname="msjh", fontsize=12)
     p1.insert_text((60, 165), "立合約書人：", fontname="msjh", fontsize=12)
@@ -63,7 +84,7 @@ def _build_contract_pdf(pdf_path: Path) -> None:
     img_w, img_h = 1654, 2339
     img = Image.new("RGB", (img_w, img_h), "white")
     draw = ImageDraw.Draw(img)
-    body_font = ImageFont.truetype(str(FONT_PATH), 42)
+    body_font = ImageFont.truetype(str(font_path), 42)
     draw.text((130, 220), "第二條 合約期間", fill="black", font=body_font)
     draw.text(
         (130, 310),

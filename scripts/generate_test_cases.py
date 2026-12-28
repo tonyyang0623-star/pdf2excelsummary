@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -22,9 +23,23 @@ SCAN_H = 2339
 
 
 def _ensure_font() -> Path:
-    if not FONT_PATH.is_file():
-        raise FileNotFoundError(f"找不到系統繁體中文字型：{FONT_PATH}")
-    return FONT_PATH
+    candidates: list[Path] = []
+    env_font = os.environ.get("PDF2EXCEL_TEST_FONT", "").strip()
+    if env_font:
+        candidates.append(Path(env_font))
+    candidates.extend(
+        [
+            FONT_PATH,
+            Path(r"C:\Windows\Fonts\mingliu.ttc"),
+            Path(r"C:\Windows\Fonts\msyh.ttc"),
+        ]
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "找不到繁體中文字型，請安裝系統中文字型或設定 PDF2EXCEL_TEST_FONT 環境變數。"
+    )
 
 
 def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_width: int) -> list[str]:
