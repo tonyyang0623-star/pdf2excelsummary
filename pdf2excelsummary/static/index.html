@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pdf2excelsummary — 合約基本資料擷取與對照系統</title>
+    <link rel="stylesheet" href="/static/styles.css?v=4" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">PDF</div>
+        <div>
+          <h1>合約基本資料擷取與 Excel 彙整</h1>
+          <div class="subtitle" id="excel-path-label">載入設定中...</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="control-group" title="切換合約欄位抽取引擎">
+          <span>抽取模式</span>
+          <select id="extract-mode-select">
+            <option value="auto">自動（LLM 優先 / 降級本地）</option>
+            <option value="local">純本地規則（完全離線）</option>
+            <option value="llm">強制使用 LLM</option>
+          </select>
+        </label>
+
+        <label class="control-group" id="provider-group" title="選擇 .env 已設定的 LLM 提供者">
+          <span>模型</span>
+          <select id="provider-select">
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="ollama">Ollama（本地）</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+
+        <label class="control-group" title="選擇本地 RapidOCR 運算裝置（GPU 加速或 CPU）">
+          <span>OCR 裝置</span>
+          <select id="ocr-device-select">
+            <option value="auto">自動（GPU 優先）</option>
+            <option value="gpu">本地 GPU OCR</option>
+            <option value="cpu">本地 CPU OCR</option>
+          </select>
+        </label>
+
+        <label class="checkbox-pill" title="所有非空白頁皆直接使用本地 RapidOCR 辨識，不讀取 PDF 內嵌文字層">
+          <input type="checkbox" id="force-ocr-check" />
+          <span>強制本地 OCR</span>
+        </label>
+
+        <label class="checkbox-pill" title="掃描頁本地 OCR 信心度低於門檻時，改用雲端 VLM 補救文字">
+          <input type="checkbox" id="fallback-vlm-check" />
+          <span>VLM 補救</span>
+        </label>
+
+        <div class="divider"></div>
+
+        <button class="btn btn-secondary" id="btn-view-excel" type="button">
+          檢視 Excel（<span id="excel-count">0</span>）
+        </button>
+        <button class="btn btn-secondary" id="btn-download-excel" type="button">
+          下載 Excel
+        </button>
+        <button class="btn btn-secondary" id="btn-open-excel" type="button">
+          開啟 Excel
+        </button>
+      </div>
+    </header>
+
+    <section class="queue-bar">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="上傳 PDF 合約">
+        <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden />
+        <span class="dropzone-icon">＋</span>
+        <span>拖拉或點擊上傳 PDF 合約（支援多檔）</span>
+      </div>
+      <div class="queue-list" id="queue-list">
+        <span class="queue-empty">尚未上傳檔案</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <!-- Left: PDF Viewer -->
+      <section class="pdf-pane">
+        <div class="pane-toolbar">
+          <div class="toolbar-cluster">
+            <button class="btn-icon" id="btn-prev-page" type="button" title="上一頁">‹</button>
+            <div class="page-indicator">
+              <input id="page-number-input" type="number" min="1" value="1" />
+              <span>/ <span id="page-total-label">0</span> 頁</span>
+            </div>
+            <button class="btn-icon" id="btn-next-page" type="button" title="下一頁">›</button>
+          </div>
+
+          <div class="page-tier-badge" id="page-tier-badge" hidden></div>
+
+          <div class="toolbar-cluster">
+            <button class="btn-icon" id="btn-zoom-out" type="button" title="縮小">−</button>
+            <span class="zoom-label" id="zoom-label">100%</span>
+            <button class="btn-icon" id="btn-zoom-in" type="button" title="放大">＋</button>
+            <button class="btn btn-ghost btn-sm" id="btn-zoom-fit" type="button">適合寬度</button>
+          </div>
+        </div>
+
+        <div class="pdf-scroll" id="pdf-scroll">
+          <div class="empty-state" id="pdf-empty-state">
+            <div class="empty-title">上傳 PDF 合約以開始左右對照</div>
+            <p>點擊右側任一欄位，左側會自動捲動至來源頁碼並高亮框選原文位置，方便快速確認 OCR 是否正確。</p>
+          </div>
+          <div class="pdf-pages" id="pdf-pages"></div>
+        </div>
+      </section>
+
+      <!-- Resizer -->
+      <div class="splitter" id="splitter" title="拖拉調整左右寬度"></div>
+
+      <!-- Right: Contract Fields Review Form -->
+      <section class="form-pane">
+        <div class="pane-toolbar form-header">
+          <div class="form-file-meta">
+            <strong id="active-filename">未選取合約</strong>
+            <span class="mode-badge" id="active-mode-badge" hidden></span>
+          </div>
+          <div class="form-header-actions">
+            <button class="btn btn-ghost btn-sm" id="btn-progress-modal" type="button" disabled>
+              辨識進度表
+            </button>
+            <button class="btn btn-ghost btn-sm" id="btn-reanalyze" type="button" disabled>
+              重新辨識
+            </button>
+          </div>
+        </div>
+
+        <div class="warning-banner" id="warning-banner" hidden></div>
+
+        <div class="form-scroll" id="form-scroll">
+          <div class="empty-state" id="form-empty-state">
+            <div class="empty-title">尚無辨識資料</div>
+            <p>從上方拖拉或點擊上傳合約後，系統會自動執行本地文字抽取／OCR 並填入右側欄位。</p>
+          </div>
+          <div class="progress-panel" id="progress-panel" hidden></div>
+          <form id="contract-form" hidden></form>
+        </div>
+
+        <footer class="form-footer">
+          <div class="footer-meta">
+            <span id="source-filename-hint">來源檔名：—</span>
+            <span id="saved-status-hint" class="saved-pill" hidden></span>
+          </div>
+          <div class="footer-actions">
+            <button class="btn btn-primary" id="btn-save-excel" type="button" disabled>
+              寫入 Excel 並歸檔 PDF
+            </button>
+          </div>
+        </footer>
+      </section>
+    </main>
+
+    <!-- Duplicate confirmation modal -->
+    <div class="modal-backdrop" id="duplicate-modal" hidden>
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="dup-title">
+        <div class="modal-header">
+          <h2 id="dup-title">偵測到重複合約資料</h2>
+          <button class="btn-icon" id="dup-close" type="button">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc" id="dup-desc"></p>
+          <div class="dup-compare-wrap" id="dup-compare-wrap"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="dup-cancel" type="button">取消</button>
+          <button class="btn btn-secondary" id="dup-append" type="button">仍新增為新的一列</button>
+          <button class="btn btn-primary" id="dup-overwrite" type="button">更新覆蓋原列</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Excel records modal -->
+    <div class="modal-backdrop" id="records-modal" hidden>
+      <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="rec-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="rec-title">Excel 合約彙整清單</h2>
+            <div class="subtitle" id="rec-path-sub"></div>
+          </div>
+          <div class="modal-header-actions">
+            <input
+              type="search"
+              id="records-search"
+              class="search-input"
+              placeholder="搜尋編號、名稱、甲乙方、檔名..."
+            />
+            <button class="btn-icon" id="rec-close" type="button">×</button>
+          </div>
+        </div>
+        <div class="modal-body table-body">
+          <table class="data-table" id="records-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+          <div class="table-empty" id="records-empty" hidden>目前尚無已寫入的合約資料。</div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="rec-download" type="button">下載 Excel</button>
+          <button class="btn btn-primary" id="rec-done" type="button">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OCR Progress modal -->
+    <div class="modal-backdrop" id="progress-modal" hidden>
+      <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="prog-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="prog-title">OCR 辨識進度表</h2>
+            <div class="subtitle" id="prog-modal-sub">尚未上傳檔案</div>
+          </div>
+          <button class="btn-icon" id="prog-close" type="button">×</button>
+        </div>
+        <div class="prog-file-tabs" id="prog-file-tabs"></div>
+        <div class="modal-body" id="prog-modal-body"></div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" id="prog-done" type="button">關閉</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/app.js?v=4"></script>
+  </body>
+</html>

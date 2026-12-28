@@ -1,0 +1,133 @@
+[
+  {
+    "filename": "01_資訊系統維護服務合約_純文字.pdf",
+    "scenario": "純向量文字（2 頁），測試標準欄位抽取與民國年轉西元年",
+    "page_types": [
+      "text",
+      "text"
+    ],
+    "expected": {
+      "contract_no": "CTR-2026-001",
+      "contract_name": "核心資訊系統年度維護服務合約書",
+      "contract_type": "維護／服務合約",
+      "party_a_name": "台灣星光科技有限公司",
+      "party_a_tax_id": "12345678",
+      "party_b_name": "大華數位顧問股份有限公司",
+      "party_b_tax_id": "87654321",
+      "sign_date": "2025-12-20",
+      "start_date": "2026-01-01",
+      "end_date": "2026-12-31",
+      "auto_renewal_prefix": "是"
+    }
+  },
+  {
+    "filename": "02_辦公室租賃契約書_全掃描圖片.pdf",
+    "scenario": "全掃描圖片（3 頁）含微傾斜、紙張雜訊、紅章、國字民國年與「不自動續約」",
+    "page_types": [
+      "ocr",
+      "ocr",
+      "ocr"
+    ],
+    "expected": {
+      "contract_no": "LEASE-115-042",
+      "contract_name": "商辦空間租賃契約書",
+      "contract_type": "租賃合約",
+      "party_a_name": "宏泰不動產開發股份有限公司",
+      "party_a_tax_id": "23456789",
+      "party_b_name": "台灣星光科技有限公司",
+      "party_b_tax_id": "12345678",
+      "sign_date": "2026-03-18",
+      "start_date": "2026-04-01",
+      "end_date": "2028-03-31",
+      "auto_renewal_prefix": "否"
+    }
+  },
+  {
+    "filename": "03_雲端設備採購合約書_文字與掃描混合.pdf",
+    "scenario": "混合型 PDF（第 1 頁向量文字、第 2 頁空白頁、第 3 頁掃描頁）且無自動續約條款",
+    "page_types": [
+      "text",
+      "blank",
+      "ocr"
+    ],
+    "expected": {
+      "contract_no": "PO-2026-309",
+      "contract_name": "企業雲端伺服器設備採購合約書",
+      "contract_type": "採購合約",
+      "party_a_name": "台灣星光科技有限公司",
+      "party_a_tax_id": "12345678",
+      "party_b_name": "智聯硬體系統股份有限公司",
+      "party_b_tax_id": "54321098",
+      "sign_date": "2026-04-20",
+      "start_date": "2026-05-01",
+      "end_date": "2026-10-31",
+      "auto_renewal_prefix": ""
+    }
+  },
+  {
+    "filename": "04_機密資料保密協議書_NDA_掃描件.pdf",
+    "scenario": "低對比影印掃描件（2 頁），測試 00 開頭統編（00451289）、揭露方/收受方與自動展延",
+    "page_types": [
+      "ocr",
+      "ocr"
+    ],
+    "expected": {
+      "contract_no": "NDA-2026-017",
+      "contract_name": "雙向機密資訊保密協議書",
+      "contract_type": "保密協議(NDA)",
+      "party_a_name": "台灣星光科技有限公司",
+      "party_a_tax_id": "12345678",
+      "party_b_name": "晨曦人工智慧股份有限公司",
+      "party_b_tax_id": "00451289",
+      "sign_date": "2026-05-25",
+      "start_date": "2026-06-01",
+      "end_date": "2029-05-31",
+      "auto_renewal_prefix": "是"
+    }
+  },
+  {
+    "filename": "05_ERP系統委外開發承攬合約_多頁掃描壓測.pdf",
+    "scenario": "5 頁全掃描合約，專用於測試 GPU vs CPU 本地 OCR 速度差異",
+    "page_types": [
+      "ocr",
+      "ocr",
+      "ocr",
+      "ocr",
+      "ocr"
+    ],
+    "expected": {
+      "contract_no": "OUT-2026-501",
+      "contract_name": "新一代ERP系統委外開發承攬合約書",
+      "contract_type": "委外／承攬合約",
+      "party_a_name": "台灣星光科技有限公司",
+      "party_a_tax_id": "12345678",
+      "party_b_name": "卓越軟體工程股份有限公司",
+      "party_b_tax_id": "67891234",
+      "sign_date": "2026-06-18",
+      "start_date": "2026-07-01",
+      "end_date": "2027-06-30",
+      "auto_renewal_prefix": "否"
+    }
+  },
+  {
+    "filename": "06_系統維護合約修訂版_重複編號測試.pdf",
+    "scenario": "故意與案例 1 共用編號 CTR-2026-001，測試寫入 Excel 前的重複偵測與並排覆蓋視窗；同時採內嵌句型甲乙方寫法",
+    "page_types": [
+      "text",
+      "text"
+    ],
+    "expected": {
+      "contract_no": "CTR-2026-001",
+      "contract_name": "核心資訊系統年度維護服務合約書（修訂版）",
+      "contract_type": "維護／服務合約",
+      "party_a_name": "台灣星光科技有限公司",
+      "party_a_tax_id": "12345678",
+      "party_b_name": "大華數位顧問股份有限公司",
+      "party_b_tax_id": "87654321",
+      "sign_date": "2026-01-05",
+      "start_date": "2026-01-01",
+      "end_date": "2027-12-31",
+      "auto_renewal_prefix": "是"
+    }
+  }
+]

@@ -1,0 +1,5 @@
+# NVIDIA CUDA GPU 加速版 ONNX Runtime（請勿與 CPU 版 onnxruntime 同時安裝）
+# 安裝方式：
+#   .\.venv\Scripts\pip.exe uninstall -y onnxruntime
+#   .\.venv\Scripts\pip.exe install -r requirements-gpu.txt
+onnxruntime-gpu[cuda,cudnn]==1.32.0
