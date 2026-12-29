@@ -1,0 +1,9 @@
+{
+  "install": "set -euo pipefail; REPO_DIR=\"$(pwd)\"; if [ ! -x .venv/bin/python ]; then python3 -m venv .venv; fi; .venv/bin/python -m pip install --no-input --upgrade pip; .venv/bin/pip install --no-input -r requirements.txt; TEST_FONT=/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc; if [ ! -f \"$TEST_FONT\" ] && command -v apt-get >/dev/null 2>&1; then sudo DEBIAN_FRONTEND=noninteractive apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y fonts-wqy-zenhei; fi; if [ ! -f \"$TEST_FONT\" ]; then FONT_DIR=\"$HOME/.cache/pdf2excelsummary-fonts\"; TEST_FONT=\"$FONT_DIR/NotoSansTC-Regular.otf\"; if [ ! -f \"$TEST_FONT\" ]; then mkdir -p \"$FONT_DIR\"; curl -fsSL \"https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/TC/NotoSansTC-Regular.otf\" -o \"$TEST_FONT\"; fi; fi; touch \"$HOME/.bashrc\"; sed -i '/case \\$- in/,/esac/d' \"$HOME/.bashrc\" 2>/dev/null || true; for line in \"export PATH=\\\"$REPO_DIR/.venv/bin:\\$PATH\\\"\" \"export PYTHONUTF8=1\" \"export PYTHONIOENCODING=utf-8\" \"export PDF2EXCEL_TEST_FONT=\\\"$TEST_FONT\\\"\"; do grep -qxF \"$line\" \"$HOME/.bashrc\" || echo \"$line\" >> \"$HOME/.bashrc\"; done; .venv/bin/python -c \"from pdf2excelsummary.pdf_pipeline import LocalOcrEngine; LocalOcrEngine(device='cpu')._ensure_engine()\"; if ! compgen -G \"sample_contracts/*.pdf\" >/dev/null; then PDF2EXCEL_TEST_FONT=\"$TEST_FONT\" .venv/bin/python scripts/generate_test_cases.py; git checkout -- sample_contracts/expected_cases.json 2>/dev/null || true; fi",
+  "terminals": [
+    {
+      "name": "pdf2excelsummary",
+      "command": ".venv/bin/python -m pdf2excelsummary --no-browser --host 127.0.0.1 --port 8765"
+    }
+  ]
+}
